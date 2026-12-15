@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>محلّل سجلات طيران المسيّرات | Drone Flight Log Analyzer — المبرمج مرتضى</title>
+<meta name="description" content="Real drone flight-log analysis in your browser: CSV telemetry, GPS track, battery health, logbook and pre-flight checklist. By Programmer Mortada.">
+<style>
+:root{--bg:#070b16;--panel:rgba(255,255,255,.055);--panel2:rgba(255,255,255,.09);--line:rgba(255,255,255,.13);
+--txt:#eef2ff;--mut:#9aa7c7;--acc:#38e1ff;--acc2:#7c5cff;--ok:#2ee6a8;--warn:#ffb648;--bad:#ff5d73;--red:#ff2e3e;
+--r:18px;--shadow:0 18px 50px rgba(0,0,0,.45)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+ radial-gradient(700px 420px at 85% -5%,rgba(56,225,255,.20),transparent 60%),
+ radial-gradient(760px 480px at 5% 0%,rgba(124,92,255,.22),transparent 60%),
+ radial-gradient(600px 500px at 50% 110%,rgba(46,230,168,.12),transparent 60%),var(--bg)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;opacity:.35;pointer-events:none;
+ background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+ background-size:44px 44px;mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 30%,transparent 75%)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 110px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding:14px 4px 6px;animation:rise .6s ease both}
+.brand{display:flex;gap:14px;align-items:center;min-width:0}
+.drone{width:74px;height:74px;flex:0 0 auto;filter:drop-shadow(0 10px 22px rgba(56,225,255,.35));animation:hover 3.2s ease-in-out infinite}
+@keyframes hover{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-7px) rotate(1.5deg)}}
+.prop{transform-origin:center;animation:spin .28s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+h1{font-size:clamp(21px,4.4vw,34px);line-height:1.25;background:linear-gradient(90deg,#fff,var(--acc) 55%,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:14px;margin-top:4px;max-width:640px;line-height:1.7}
+.credit{font-size:13px;color:var(--acc);font-weight:700;margin-top:6px}
+.headBtns{display:flex;gap:10px;align-items:center}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:10px 16px;border-radius:999px;
+ font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s;display:inline-flex;gap:8px;align-items:center}
+.btn:hover{transform:translateY(-2px);background:rgba(255,255,255,.15);box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04101e;border-color:transparent}
+.btn.danger{color:var(--bad)}
+.btn.small{padding:9px 13px;font-size:13px;min-height:40px}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;backdrop-filter:blur(14px);box-shadow:var(--shadow);animation:rise .6s ease both}
+.card h2{font-size:18px;margin-bottom:6px;display:flex;gap:9px;align-items:center}
+.card .hint{color:var(--mut);font-size:13.5px;line-height:1.75;margin-bottom:12px}
+.ico{width:22px;height:22px;flex:0 0 auto;color:var(--acc)}
+.ico .pulse{animation:pulse 1.8s ease-in-out infinite;transform-origin:center}
+@keyframes pulse{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
+/* Dashboard */
+#dash{margin-top:14px;position:relative;overflow:hidden}
+#dash::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(56,225,255,.10),transparent 45%,rgba(124,92,255,.12));pointer-events:none}
+.dashHead{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;position:relative}
+.live{display:inline-flex;gap:7px;align-items:center;font-size:12.5px;color:var(--ok);font-weight:700}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:pulse 1.4s infinite}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin-top:14px;position:relative}
+.kpi{background:rgba(10,16,32,.55);border:1px solid var(--line);border-radius:14px;padding:14px 12px;text-align:center;transition:transform .2s,border-color .2s}
+.kpi:hover{transform:translateY(-4px);border-color:rgba(56,225,255,.55)}
+.kpi .v{font-size:clamp(20px,3.4vw,28px);font-weight:800;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff,#bfe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi .v.bad{background:linear-gradient(180deg,#ffd7dc,var(--bad));-webkit-background-clip:text;background-clip:text}
+.kpi .l{color:var(--mut);font-size:12px;margin-top:5px;line-height:1.5}
+.kpi svg{width:26px;height:26px;color:var(--acc);margin-bottom:4px}
+.settings{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;position:relative;font-size:13px;color:var(--mut)}
+.settings label{display:flex;gap:8px;align-items:center}
+.settings input,.settings select{width:84px}
+input,select,textarea{background:rgba(8,13,26,.75);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(56,225,255,.18)}
+/* Tabs */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 14px}
+.tab{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--mut);padding:11px 18px;border-radius:999px;font:inherit;font-weight:700;font-size:14.5px;cursor:pointer;transition:all .2s;display:inline-flex;gap:8px;align-items:center}
+.tab svg{width:18px;height:18px}
+.tab:hover{color:var(--txt);transform:translateY(-2px)}
+.tab.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04101e;border-color:transparent;box-shadow:0 10px 26px rgba(56,225,255,.30)}
+.page{display:none}.page.on{display:block;animation:rise .45s ease both}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
+.drop{border:2px dashed rgba(56,225,255,.45);border-radius:var(--r);padding:30px 18px;text-align:center;cursor:pointer;transition:all .2s;background:rgba(56,225,255,.04)}
+.drop:hover,.drop.over{background:rgba(56,225,255,.12);border-color:var(--acc);transform:scale(1.01)}
+.drop svg{width:52px;height:52px;color:var(--acc);animation:hover 3s ease-in-out infinite}
+.drop b{display:block;font-size:16.5px;margin:8px 0 4px}
+.drop span{color:var(--mut);font-size:13px;line-height:1.7}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:9px 8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:start;font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:700;font-size:12.5px}
+tr{transition:background .15s}tbody tr:hover{background:rgba(255,255,255,.05)}
+.scrollX{overflow-x:auto}
+canvas.chart{width:100%;height:190px;display:block}
+canvas.track{width:100%;height:300px;display:block;border-radius:12px;background:rgba(8,13,26,.6)}
+.empty{color:var(--mut);text-align:center;padding:26px 12px;font-size:14px;line-height:1.8}
+.warnItem{display:flex;gap:10px;padding:11px 13px;border-radius:12px;margin-bottom:9px;font-size:13.5px;line-height:1.65;animation:rise .4s ease both}
+.warnItem.bad{background:rgba(255,93,115,.12);border:1px solid rgba(255,93,115,.4)}
+.warnItem.warn{background:rgba(255,182,72,.10);border:1px solid rgba(255,182,72,.38)}
+.warnItem.ok{background:rgba(46,230,168,.10);border:1px solid rgba(46,230,168,.35)}
+form.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+form.grid2 label{font-size:12.5px;color:var(--mut);display:flex;flex-direction:column;gap:6px}
+.meter{height:12px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--acc));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.meter i.low{background:linear-gradient(90deg,var(--bad),var(--warn))}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line);border-radius:13px;margin-bottom:9px;cursor:pointer;transition:all .18s;background:rgba(10,16,32,.4)}
+.check:hover{border-color:rgba(56,225,255,.5);transform:translateX(-2px)}
+[dir=ltr] .check:hover{transform:translateX(2px)}
+.check input{width:21px;height:21px;accent-color:var(--ok);flex:0 0 auto;margin-top:1px;cursor:pointer}
+.check.done{opacity:.62}.check.done b{text-decoration:line-through}
+.check b{font-size:14.5px;display:block}.check span{color:var(--mut);font-size:12.5px;line-height:1.6}
+#events{max-height:190px;overflow:auto;font-size:13px;color:var(--mut);line-height:1.9}
+#events div{border-bottom:1px dashed rgba(255,255,255,.07);padding:3px 0}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(56,225,255,.14);color:var(--acc);border:1px solid rgba(56,225,255,.35)}
+.tag.bad{background:rgba(255,93,115,.14);color:var(--bad);border-color:rgba(255,93,115,.4)}
+.tag.ok{background:rgba(46,230,168,.13);color:var(--ok);border-color:rgba(46,230,168,.4)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg,#mapInfo,#events div,.warnItem{overflow-wrap:anywhere}
+footer{text-align:center;color:var(--mut);font-size:13px;margin-top:26px;line-height:2}
+/* Sabouna */
+#sabBtn{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));inset-inline-end:calc(20px + env(safe-area-inset-right));width:66px;height:66px;border-radius:50%;border:none;cursor:pointer;z-index:60;
+ background:radial-gradient(circle at 32% 28%,#ff8a94,var(--red) 55%,#b3001b);box-shadow:0 14px 34px rgba(255,46,62,.45),inset 0 -8px 16px rgba(0,0,0,.25);
+ transition:transform .2s;animation:bob 3.4s ease-in-out infinite}
+#sabBtn:hover{transform:scale(1.09)}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -6px}}
+#sabBtn .eye{position:absolute;top:20px;width:15px;height:19px;background:#fff;border-radius:50%;overflow:hidden}
+#sabBtn .eye.l{inset-inline-start:16px}#sabBtn .eye.r{inset-inline-end:16px}
+#sabBtn .pupil{position:absolute;width:7.5px;height:7.5px;border-radius:50%;background:#141414;top:6px;left:4px;transition:transform .08s linear}
+#sabPanel{position:fixed;bottom:calc(98px + env(safe-area-inset-bottom));inset-inline-end:16px;visibility:hidden;width:min(380px,calc(100vw - 32px));height:min(520px,calc(100dvh - 130px));z-index:61;
+ background:rgba(13,19,38,.94);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);backdrop-filter:blur(18px);
+ display:flex;flex-direction:column;overflow:hidden;opacity:0;pointer-events:none;transform:translateY(18px) scale(.97);transition:all .28s cubic-bezier(.2,.9,.3,1.2)}
+#sabPanel.open{opacity:1;pointer-events:auto;transform:none;visibility:visible}
+.sabHead{padding:14px 16px;background:linear-gradient(135deg,rgba(255,46,62,.28),rgba(124,92,255,.22));display:flex;justify-content:space-between;align-items:center}
+.sabHead b{font-size:16px}.sabHead span{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+#sabMsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:86%;padding:10px 13px;border-radius:15px;font-size:13.5px;line-height:1.75;white-space:pre-wrap;animation:rise .3s ease both}
+.msg.bot{background:rgba(255,255,255,.09);align-self:flex-start;border-end-start-radius:4px}
+.msg.me{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04101e;align-self:flex-end;border-end-end-radius:4px;font-weight:600}
+.msg.think{color:var(--mut)}
+#sabQuick{display:flex;gap:7px;flex-wrap:wrap;padding:0 14px 10px}
+#sabQuick button{border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:999px;padding:6px 11px;font:inherit;font-size:12px;cursor:pointer;transition:all .15s}
+#sabQuick button:hover{border-color:var(--acc);transform:translateY(-1px)}
+#sabForm{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+#sabForm input{flex:1}
+@media(max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}.drone{width:58px;height:58px}canvas.track{height:240px}input,select,textarea{font-size:16px}.card{padding:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand">
+  <svg class="drone" viewBox="0 0 100 100" aria-hidden="true">
+   <g stroke="#38e1ff" stroke-width="4" stroke-linecap="round"><path d="M50 50 L22 26"/><path d="M50 50 L78 26"/><path d="M50 50 L22 74"/><path d="M50 50 L78 74"/></g>
+   <g fill="none" stroke="#7c5cff" stroke-width="3.4" stroke-linecap="round">
+    <g class="prop" style="transform-origin:22px 24px"><path d="M8 24 H36"/></g>
+    <g class="prop" style="transform-origin:78px 24px"><path d="M64 24 H92"/></g>
+    <g class="prop" style="transform-origin:22px 76px"><path d="M8 76 H36"/></g>
+    <g class="prop" style="transform-origin:78px 76px"><path d="M64 76 H92"/></g></g>
+   <rect x="36" y="40" width="28" height="20" rx="9" fill="#12203f" stroke="#38e1ff" stroke-width="3"/>
+   <circle cx="50" cy="50" r="5.5" fill="#2ee6a8"><animate attributeName="opacity" values="1;.35;1" dur="1.6s" repeatCount="indefinite"/></circle>
+   <circle cx="22" cy="24" r="4" fill="#38e1ff"/><circle cx="78" cy="24" r="4" fill="#38e1ff"/><circle cx="22" cy="76" r="4" fill="#38e1ff"/><circle cx="78" cy="76" r="4" fill="#38e1ff"/>
+  </svg>
+  <div>
+   <h1 data-i="title"></h1>
+   <p class="sub" data-i="subtitle"></p>
+   <p class="credit" data-i="credit"></p>
+  </div>
+ </div>
+ <div class="headBtns"><button class="btn" id="langBtn" aria-label="Language">EN / عربي</button></div>
+</header>
+
+<section class="card" id="dash" aria-label="Dashboard">
+ <div class="dashHead">
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/><circle class="pulse" cx="16" cy="8" r="2.4" fill="currentColor"/></svg><span data-i="dash"></span></h2>
+  <span class="live"><i></i><span data-i="live"></span></span>
+ </div>
+ <div class="kpis" id="kpis"></div>
+ <div class="settings">
+  <label><span data-i="altLimit"></span><input type="number" id="setAlt" min="10" max="1000" step="5"> <span>m</span></label>
+  <label><span data-i="lowBatt"></span><input type="number" id="setBatt" min="5" max="60" step="1"> <span>%</span></label>
+  <label><span data-i="speedUnit"></span><select id="setSpeed"><option value="ms">m/s</option><option value="kmh">km/h</option></select></label>
+ </div>
+</section>
+
+<nav class="tabs" role="tablist">
+ <button class="tab on" role="tab" aria-selected="true" data-page="analyze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 3 6-8"/><path d="M14 6h4v4"/></svg><span data-i="tabAnalyze"></span></button>
+ <button class="tab" role="tab" aria-selected="false" data-page="logbook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h14v18l-7-4-7 4z"/></svg><span data-i="tabLog"></span></button>
+ <button class="tab" role="tab" aria-selected="false" data-page="battery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="17" height="9" rx="2"/><path d="M22 11v3M6 11v3M10 11v3"/></svg><span data-i="tabBatt"></span></button>
+ <button class="tab" role="tab" aria-selected="false" data-page="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg><span data-i="tabCheck"></span></button>
+</nav>
+
+<section class="page on" role="tabpanel" id="page-analyze">
+ <div class="card">
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 20h16"/></svg><span data-i="upTitle"></span></h2>
+  <p class="hint" data-i="upHint"></p>
+  <div class="drop" id="drop" role="button" tabindex="0">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 18a5 5 0 1 1 .9-9.92A6 6 0 0 1 19.5 10 4.5 4.5 0 0 1 18 18z"/><path d="M12 12v8m0-8l-2.5 2.5M12 12l2.5 2.5"/></svg>
+   <b data-i="dropB"></b><span data-i="dropS"></span>
+  </div>
+  <input type="file" id="fileIn" accept=".csv,.txt,text/csv" multiple hidden>
+  <div class="row" style="margin-top:14px">
+   <button class="btn small" id="tplBtn" data-i="tpl"></button>
+   <button class="btn small" id="reportBtn" data-i="report"></button>
+   <span id="mapInfo" style="color:var(--mut);font-size:13px"></span>
+  </div>
+ </div>
+ <div class="grid" style="margin-top:14px">
+  <div class="card"><h2 data-i="trackT"></h2><p class="hint" data-i="trackH"></p><canvas class="track" id="trackCv" role="img" aria-label="GPS track"></canvas><div class="empty" id="trackEmpty" data-i="noGps"></div></div>
+  <div class="card"><h2 data-i="warnT"></h2><p class="hint" data-i="warnH"></p><div id="warnList"><div class="empty" data-i="noFlight"></div></div></div>
+ </div>
+ <div class="grid" style="margin-top:14px">
+  <div class="card"><h2 data-i="altChart"></h2><canvas class="chart" id="altCv" role="img" aria-label="Altitude chart"></canvas></div>
+  <div class="card"><h2 data-i="battChart"></h2><canvas class="chart" id="battCv" role="img" aria-label="Battery chart"></canvas></div>
+  <div class="card"><h2 data-i="speedChart"></h2><canvas class="chart" id="speedCv" role="img" aria-label="Speed chart"></canvas></div>
+ </div>
+ <div class="card" style="margin-top:14px">
+  <h2 data-i="flightsT"></h2><p class="hint" data-i="flightsH"></p>
+  <div class="scrollX"><table><thead><tr id="flightHead"></tr></thead><tbody id="flightBody"></tbody></table></div>
+  <div class="empty" id="flightEmpty" data-i="noFlight"></div>
+ </div>
+</section>
+
+<section class="page" role="tabpanel" id="page-logbook">
+ <div class="card">
+  <h2 data-i="logAddT"></h2><p class="hint" data-i="logAddH"></p>
+  <form class="grid2" id="logForm">
+   <label><span data-i="fDate"></span><input type="date" id="fDate" required></label>
+   <label><span data-i="fDrone"></span><input type="text" id="fDrone" maxlength="40" placeholder="DJI Mini 4 Pro"></label>
+   <label><span data-i="fBattId"></span><input type="text" id="fBattId" maxlength="24" placeholder="B1"></label>
+   <label><span data-i="fDur"></span><input type="number" id="fDur" min="0.1" step="0.1" required placeholder="18"></label>
+   <label><span data-i="fDist"></span><input type="number" id="fDist" min="0" step="0.01" placeholder="4.2"></label>
+   <label><span data-i="fAlt"></span><input type="number" id="fAlt" min="0" step="1" placeholder="95"></label>
+   <label><span data-i="fBattStart"></span><input type="number" id="fBattStart" min="0" max="100" step="1" placeholder="100"></label>
+   <label><span data-i="fBattEnd"></span><input type="number" id="fBattEnd" min="0" max="100" step="1" placeholder="24"></label>
+   <label><span data-i="fCycles"></span><input type="number" id="fCycles" min="0" step="1" placeholder="42"></label>
+   <label><span data-i="fNotes"></span><input type="text" id="fNotes" maxlength="90"></label>
+   <label style="justify-content:flex-end"><button class="btn primary" type="submit" data-i="fAdd"></button></label>
+  </form>
+  <div class="row" style="margin-top:14px">
+   <button class="btn small" id="exportCsv" data-i="exportCsv"></button>
+   <span style="color:var(--mut);font-size:13px" data-i="savedNote"></span>
+  </div>
+ </div>
+ <div class="card" style="margin-top:14px">
+  <h2 data-i="logListT"></h2>
+  <div class="scrollX"><table><thead><tr id="logHead"></tr></thead><tbody id="logBody"></tbody></table></div>
+  <div class="empty" id="logEmpty" data-i="logEmpty"></div>
+ </div>
+</section>
+
+<section class="page" role="tabpanel" id="page-battery">
+ <div class="card">
+  <h2 data-i="battT"></h2><p class="hint" data-i="battH"></p>
+  <div id="battList"><div class="empty" data-i="battEmpty"></div></div>
+ </div>
+</section>
+
+<section class="page" role="tabpanel" id="page-check">
+ <div class="grid">
+  <div class="card">
+   <h2 data-i="preT"></h2><p class="hint" data-i="preH"></p>
+   <div class="row" style="justify-content:space-between"><b id="prePct">0%</b><button class="btn small" id="preReset" data-i="reset"></button></div>
+   <div class="meter" style="margin:10px 0 16px"><i id="preBar" style="width:0%"></i></div>
+   <div id="preList"></div>
+  </div>
+  <div class="card">
+   <h2 data-i="maintT"></h2><p class="hint" data-i="maintH"></p>
+   <div id="maintBody"></div>
+  </div>
+ </div>
+</section>
+
+<section class="card" style="margin-top:14px">
+ <h2 data-i="eventsT"></h2>
+ <div id="events" aria-live="polite"></div>
+</section>
+
+<footer><span data-i="foot"></span><br>المبرمج مرتضى · Programmer Mortada</footer>
+</div>
+
+<button id="sabBtn" aria-label="Sabouna AI" aria-expanded="false"><span class="eye l"><span class="pupil"></span></span><span class="eye r"><span class="pupil"></span></span></button>
+<div id="sabPanel" role="dialog" aria-label="Sabouna AI">
+ <div class="sabHead"><div><b>صابونة AI · Sabouna AI</b><span data-i="sabSub"></span></div>
+ <button class="btn small" id="sabClose" aria-label="Close">✕</button></div>
+ <div id="sabMsgs"></div>
+ <div id="sabQuick"></div>
+ <form id="sabForm"><input id="sabInput" type="text" autocomplete="off" aria-label="Sabouna AI"><button class="btn primary" type="submit" data-i="send"></button></form>
+</div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const LS={get(k,d){try{const v=localStorage.getItem("dfla_"+k);return v?JSON.parse(v):d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem("dfla_"+k,JSON.stringify(v));return true}catch(e){
+   if(typeof logEvent==="function"&&typeof t==="function")logEvent(t().evSaveFail);return false}}};
+let lang=LS.get("lang","ar");if(lang!=="ar"&&lang!=="en")lang="ar";
+const clampN=(v,lo,hi,d)=>{v=parseFloat(v);return isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
+let settings=Object.assign({altLimit:120,lowBatt:20,speedUnit:"ms"},LS.get("settings",{})||{});
+settings.altLimit=clampN(settings.altLimit,10,1000,120);
+settings.lowBatt=clampN(settings.lowBatt,5,60,20);
+if(settings.speedUnit!=="ms"&&settings.speedUnit!=="kmh")settings.speedUnit="ms";
+const arrOf=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==="object"):[];
+let logbook=arrOf(LS.get("logbook",[]));
+let flights=arrOf(LS.get("flights",[]));
+let checks=LS.get("checks",{});if(!checks||typeof checks!=="object"||Array.isArray(checks))checks={};
+let lastMaint=clampN(LS.get("lastMaint",0),0,1e6,0);
+let lastRows=null,lastName="",lastMap=null,lastSpeedUnit=null;
+
+const T={
+ar:{title:"محلّل سجلات طيران المسيّرات وصحة البطارية",
+ subtitle:"حلّل سجل طيرانك الحقيقي (CSV) داخل المتصفح: مسار GPS، ارتفاع، سرعة، استهلاك بطارية وتنبيهات سلامة — مع سجل طيران وصحة بطارية وقائمة فحص قبل الإقلاع. بياناتك لا تغادر جهازك.",
+ credit:"باسم المبرمج مرتضى · Programmer Mortada",dash:"لوحة التحكم الحية",live:"مؤشرات محسوبة من بياناتك الفعلية",
+ altLimit:"حد الارتفاع للتنبيه",lowBatt:"تنبيه بطارية منخفضة",speedUnit:"وحدة عمود السرعة في CSV",
+ tabAnalyze:"تحليل سجل CSV",tabLog:"سجل الطيران",tabBatt:"صحة البطارية",tabCheck:"فحص قبل الإقلاع",
+ upTitle:"رفع سجل طيران CSV",upHint:"يدعم أعمدة عربية/إنجليزية: الوقت (ثوانٍ أو mm:ss أو تاريخ)، خط العرض/الطول، الارتفاع، السرعة، البطارية٪، الجهد، التيار (أقصى تيار في التقرير)، أقمار GPS، الإشارة (تنبيه عند ضعفها). تُكتشف الأعمدة تلقائياً وتُحسب المسافة بصيغة Haversine الحقيقية. يمكنك رفع عدة ملفات.",
+ dropB:"اسحب ملف CSV هنا أو اضغط للاختيار",dropS:"ملفات سجل الطيران من تطبيق طائرتك أو سجلّك الخاص — التحليل محلي بالكامل",
+ tpl:"تنزيل قالب CSV",report:"تنزيل تقرير التحليل",
+ trackT:"مسار GPS الحقيقي",trackH:"رسم المسار من إحداثيات السجل الفعلية (الأخضر = الإقلاع، الأحمر = الهبوط).",
+ noGps:"لا توجد إحداثيات GPS بعد — ارفع سجلاً فيه خط عرض/طول ليظهر المسار الحقيقي.",
+ warnT:"تنبيهات السلامة المحسوبة",warnH:"تُحسب من بيانات السجل وحدودك في لوحة التحكم: بطارية منخفضة، تجاوز ارتفاع، أقمار قليلة، هبوط جهد، سرعة قصوى.",
+ noFlight:"لا توجد رحلات محلّلة بعد. ارفع سجل CSV أو أضف رحلة في سجل الطيران.",
+ altChart:"الارتفاع عبر الزمن (م)",battChart:"البطارية عبر الزمن (٪)",speedChart:"السرعة عبر الزمن (كم/س)",
+ flightsT:"الرحلات المحلّلة",flightsH:"ملخص كل سجل CSV حلّلته — محفوظ على جهازك، والصفوف الخام تبقى في الذاكرة فقط.",
+ logAddT:"إضافة رحلة حقيقية لسجل الطيران",logAddH:"سجّل رحلاتك الفعلية كما في Airdata/Dronelogbook: المدة والمسافة والبطارية والدورات. كل ما تدخله يغذّي لوحة التحكم وصحة البطارية فوراً.",
+ fDate:"التاريخ",fDrone:"الطائرة",fBattId:"رمز البطارية",fDur:"المدة (دقيقة)",fDist:"المسافة (كم)",fAlt:"أقصى ارتفاع (م)",
+ fBattStart:"بطارية البداية ٪",fBattEnd:"بطارية النهاية ٪",fCycles:"دورات البطارية الكلية",fNotes:"ملاحظات",fAdd:"إضافة الرحلة",
+ exportCsv:"تصدير سجل الطيران CSV",savedNote:"يُحفظ تلقائياً على جهازك (localStorage).",
+ logListT:"رحلاتي المسجلة",logEmpty:"سجل الطيران فارغ — أضف أول رحلة حقيقية من النموذج أعلاه.",
+ battT:"صحة كل بطارية",battH:"درجة الصحة محسوبة بشفافية: 100 − تآكل الدورات (الدورات÷300×30، بحد 30) − عقوبة الاستهلاك السريع إذا تجاوز متوسط الاستهلاك 4.5٪/دقيقة (بحد 25). الاستهلاك = (بطارية البداية − النهاية) ÷ المدة من بياناتك الفعلية.",
+ battEmpty:"لا توجد بيانات بطارية بعد — أضف رحلات برمز بطارية في سجل الطيران أو حلّل سجل CSV فيه عمود بطارية.",
+ preT:"قائمة الفحص قبل الإقلاع",preH:"علّم كل بند فعلياً قبل الطيران. تُحفظ حالتك على الجهاز وتُصفَّر بزر إعادة التعيين.",
+ maintT:"الصيانة المستحقة",maintH:"محسوبة من مجموع ساعات طيرانك المسجلة والمحلّلة فعلياً.",
+ reset:"إعادة تعيين",eventsT:"سجل الأحداث",send:"إرسال",sabSub:"مساعد المشروع — اسأل عن بياناتك أو أي سؤال",
+ foot:"أداة تحليل وسلامة فقط — لا توجيه ولا تحكم بالطائرة. التزم بقوانين الطيران في بلدك وحدود الارتفاع المحلية.",
+ kFlights:"رحلة (محلّلة + مسجلة)",kTime:"مجموع زمن الطيران (دقيقة)",kDist:"مجموع المسافة (كم)",kAlt:"أقصى ارتفاع (م)",
+ kSpeed:"أقصى سرعة (كم/س)",kDrain:"متوسط استهلاك البطارية ٪/دقيقة",kWarn:"تنبيهات سلامة",kHealth:"أدنى صحة بطارية ٪",
+ thFlight:["الملف","المدة (د)","المسافة (كم)","أقصى ارتفاع (م)","أقصى سرعة (كم/س)","استهلاك ٪/د","تنبيهات",""],
+ thLog:["التاريخ","الطائرة","البطارية","المدة (د)","المسافة (كم)","أقصى ارتفاع (م)","البطارية ٪","استهلاك ٪/د","ملاحظات",""],
+ del:"حذف",rows:"صف",cols:"أعمدة مكتشفة",none:"لا شيء",
+ evReady:"المحلّل جاهز. ارفع سجل CSV أو أضف رحلة لسجل الطيران.",
+ evAnalyzed:(n,r)=>`حُلّل «${n}» (${r} صف) وحُدّثت لوحة التحكم.`,
+ evBadFile:n=>`تعذّر تحليل «${n}»: لا أعمدة معروفة أو صفوف رقمية كافية. جرّب القالب.`,
+ evAdded:"أُضيفت رحلة إلى سجل الطيران وحُدّثت المؤشرات.",evDeleted:"حُذف عنصر وحُدّثت المؤشرات.",
+ evCheck:p=>`اكتمل فحص قبل الإقلاع ${p}٪.`,evTpl:"نُزّل قالب CSV.",evReport:"نُزّل تقرير التحليل.",evExport:"صُدّر سجل الطيران CSV.",
+ evNoReport:"لا توجد بيانات بعد لتنزيل تقرير — حلّل سجلاً أو أضف رحلة أولاً.",
+ evDup:n=>`«${n}» محلّل من قبل — لم يُضف مرة ثانية حتى لا تتضاعف المؤشرات.`,
+ evBig:n=>`«${n}» أكبر من 30MB — قسّمه أو صدّر سجلاً أقصر.`,
+ evFew:n=>`«${n}» فيه أعمدة قليلة معروفة — النتائج ناقصة؛ راجع أسماء الأعمدة أو القالب.`,
+ evBattOrder:"بطارية النهاية أكبر من البداية — صحّح النسب قبل الإضافة.",
+ evFuture:"تاريخ الرحلة في المستقبل — صحّحه قبل الإضافة.",
+ evSaveFail:"تعذّر الحفظ على الجهاز (مساحة ممتلئة؟) — البيانات الحالية قد تضيع عند التحديث.",
+ evMaintDone:"سُجّلت الصيانة الدورية كمنجزة عند ساعات طيرانك الحالية.",
+ maintDue:"الصيانة مستحقة الآن!",maintDoneBtn:"تمت الصيانة",
+ maintNote:"دورة كل 10 ساعات افتراض عام للتنظيم، ليست توصية الشركة المصنّعة لطائرتك.",
+ noCol:"لا بيانات لهذا الرسم في آخر سجل محلّل (العمود غير موجود أو نقطة واحدة).",
+ wSignal:v=>`إشارة ضعيفة وصلت ${v} — خطر فقدان الاتصال؛ قرّب الطائرة أو ارفع الهوائيات.`,
+ notes:"ملاحظات",
+ wLowBatt:(v,t)=>`بطارية وصلت ${v}٪ — دون حد التنبيه ${t}٪. خطط للهبوط قبل هذا الحد.`,
+ wAlt:(v,t)=>`أقصى ارتفاع ${v}م تجاوز حدّك ${t}م. تحقق من قانون الارتفاع المحلي.`,
+ wSats:v=>`أقمار GPS انخفضت إلى ${v} — خطر فقدان تثبيت الموقع. انتظر قفل GPS أقوى قبل الإقلاع.`,
+ wSag:v=>`هبوط جهد مفاجئ ${v} فولت بين قراءتين متتاليتين — علامة بطارية متعبة أو حمل زائد.`,
+ wSpeed:v=>`أقصى سرعة ${v} كم/س — تأكد أنها ضمن قدرة طائرتك وحدود منطقتك.`,
+ wDrain:v=>`استهلاك بطارية سريع: ${v}٪/دقيقة — راجع وزن الحمولة والرياح وصحة البطارية.`,
+ wOk:"لا تنبيهات سلامة في آخر سجل محلّل ضمن حدودك الحالية. طيران آمن!",
+ battFlights:"رحلة",battCycles:"دورة",battDrain:"متوسط استهلاك ٪/دقيقة",health:"الصحة",
+ battGood:"حالة جيدة — واصل المراقبة.",battMid:"متوسطة — راقب الاستهلاك وقلّل الطيران العدواني.",
+ battBad:"ضعيفة — فكّر بالاستبدال ولا تطِر بها فوق أشخاص أو ماء.",
+ maintHours:"مجموع ساعات الطيران",maintNext:"الصيانة الدورية القادمة عند",maintLeft:"متبقٍ حتى الصيانة",
+ maintItems:["فحص المراوح واستبدال المتشققة","معايرة البوصلة وIMU","تنظيف حساسات الرؤية والعدسة","فحص براغي الأذرع والمحركات","تحديث البرنامج الثابت وبطاريات التحكم"],
+ preItems:[["المراوح سليمة ومثبتة","لا شقوق ولا انحناء، واتجاه كل مروحة صحيح"],
+  ["البطارية مشحونة ومثبتة","فوق 90٪، مقفلة بإحكام، لا انتفاخ"],
+  ["قفل GPS كافٍ","أقمار كافية ونقطة عودة (Home) مسجلة"],
+  ["الطقس والرياح مناسبون","رياح ضمن حد الطائرة ولا مطر"],
+  ["منطقة الإقلاع آمنة","بعيد عن الناس والأسلاك والمطارات والمناطق المحظورة"],
+  ["بطاقة الذاكرة والكاميرا","مساحة كافية وعدسة نظيفة"],
+  ["وضع العودة للمنزل مضبوط","ارتفاع RTH أعلى من العوائق حولك"],
+  ["فحص بصري أخير","أذرع مفتوحة، حماية عدسة منزوعة، لا أسلاك عالقة"]]},
+en:{title:"Drone Flight Log & Battery Health Analyzer",
+ subtitle:"Analyze your real flight log (CSV) in the browser: GPS track, altitude, speed, battery drain and safety warnings — plus a logbook, battery health and a pre-flight checklist. Your data never leaves your device.",
+ credit:"By Programmer Mortada · المبرمج مرتضى",dash:"Live Dashboard",live:"Indicators computed from your actual data",
+ altLimit:"Altitude alert limit",lowBatt:"Low-battery alert",speedUnit:"CSV speed column unit",
+ tabAnalyze:"Analyze CSV Log",tabLog:"Flight Logbook",tabBatt:"Battery Health",tabCheck:"Pre-Flight Check",
+ upTitle:"Upload a flight-log CSV",upHint:"Supports Arabic/English columns: time (seconds, mm:ss, or datetime), latitude/longitude, altitude, speed, battery %, voltage, current (max current in the report), GPS satellites, signal (weak-signal warning). Columns are auto-detected and distance is computed with the real Haversine formula. Multiple files allowed.",
+ dropB:"Drop a CSV file here or click to choose",dropS:"Flight-log files from your drone app or your own records — analysis is fully local",
+ tpl:"Download CSV template",report:"Download analysis report",
+ trackT:"Real GPS Track",trackH:"Path plotted from the log's actual coordinates (green = takeoff, red = landing).",
+ noGps:"No GPS coordinates yet — upload a log with latitude/longitude to see the real track.",
+ warnT:"Computed Safety Warnings",warnH:"Computed from the log data and your dashboard limits: low battery, altitude breach, few satellites, voltage sag, top speed.",
+ noFlight:"No analyzed flights yet. Upload a CSV log or add a flight in the logbook.",
+ altChart:"Altitude over time (m)",battChart:"Battery over time (%)",speedChart:"Speed over time (km/h)",
+ flightsT:"Analyzed Flights",flightsH:"Summary of each CSV log you analyzed — saved on your device; raw rows stay in memory only.",
+ logAddT:"Add a real flight to the logbook",logAddH:"Log your actual flights like Airdata/Dronelogbook: duration, distance, battery and cycles. Everything you enter feeds the dashboard and battery health instantly.",
+ fDate:"Date",fDrone:"Drone",fBattId:"Battery ID",fDur:"Duration (min)",fDist:"Distance (km)",fAlt:"Max altitude (m)",
+ fBattStart:"Battery start %",fBattEnd:"Battery end %",fCycles:"Total battery cycles",fNotes:"Notes",fAdd:"Add flight",
+ exportCsv:"Export logbook CSV",savedNote:"Saved automatically on your device (localStorage).",
+ logListT:"My logged flights",logEmpty:"Logbook is empty — add your first real flight with the form above.",
+ battT:"Health of each battery",battH:"Health score computed transparently: 100 − cycle wear (cycles÷300×30, capped 30) − fast-drain penalty when average drain exceeds 4.5%/min (capped 25). Drain = (start − end battery) ÷ duration from your actual data.",
+ battEmpty:"No battery data yet — add logbook flights with a battery ID or analyze a CSV with a battery column.",
+ preT:"Pre-flight checklist",preH:"Tick each item for real before flying. State is saved on your device; reset with the button.",
+ maintT:"Maintenance due",maintH:"Computed from your total logged + analyzed flight hours.",
+ reset:"Reset",eventsT:"Event log",send:"Send",sabSub:"Project assistant — ask about your data or anything",
+ foot:"Analysis & safety tool only — no drone control or guidance. Follow your country's flight laws and local altitude limits.",
+ kFlights:"Flights (analyzed + logged)",kTime:"Total flight time (min)",kDist:"Total distance (km)",kAlt:"Max altitude (m)",
+ kSpeed:"Max speed (km/h)",kDrain:"Avg battery drain %/min",kWarn:"Safety warnings",kHealth:"Lowest battery health %",
+ thFlight:["File","Duration (min)","Distance (km)","Max alt (m)","Max speed (km/h)","Drain %/min","Warnings",""],
+ thLog:["Date","Drone","Battery","Duration (min)","Distance (km)","Max alt (m)","Battery %","Drain %/min","Notes",""],
+ del:"Delete",rows:"rows",cols:"detected columns",none:"none",
+ evReady:"Analyzer ready. Upload a CSV log or add a logbook flight.",
+ evAnalyzed:(n,r)=>`Analyzed “${n}” (${r} rows); dashboard updated.`,
+ evBadFile:n=>`Could not analyze “${n}”: no known columns or not enough numeric rows. Try the template.`,
+ evAdded:"Flight added to the logbook; indicators updated.",evDeleted:"Item deleted; indicators updated.",
+ evCheck:p=>`Pre-flight checklist ${p}% complete.`,evTpl:"CSV template downloaded.",evReport:"Analysis report downloaded.",evExport:"Logbook CSV exported.",
+ evNoReport:"No data yet for a report — analyze a log or add a flight first.",
+ evDup:n=>`“${n}” was already analyzed — not added again, so indicators are not doubled.`,
+ evBig:n=>`“${n}” is larger than 30MB — split it or export a shorter log.`,
+ evFew:n=>`“${n}” has few known columns — results are partial; check column names or the template.`,
+ evBattOrder:"End battery is higher than start — fix the percentages before adding.",
+ evFuture:"Flight date is in the future — fix it before adding.",
+ evSaveFail:"Could not save on this device (storage full?) — current data may be lost on reload.",
+ evMaintDone:"Periodic service recorded as done at your current flight hours.",
+ maintDue:"Maintenance is due now!",maintDoneBtn:"Service done",
+ maintNote:"The 10-hour cycle is a general organizing assumption, not your drone manufacturer's recommendation.",
+ noCol:"No data for this chart in the last analyzed log (column missing or a single point).",
+ wSignal:v=>`Weak signal reached ${v} — link-loss risk; bring the drone closer or raise the antennas.`,
+ notes:"Notes",
+ wLowBatt:(v,t)=>`Battery reached ${v}% — below your ${t}% alert. Plan to land before this limit.`,
+ wAlt:(v,t)=>`Max altitude ${v}m exceeded your ${t}m limit. Check your local altitude law.`,
+ wSats:v=>`GPS satellites dropped to ${v} — position-hold risk. Wait for a stronger GPS lock before takeoff.`,
+ wSag:v=>`Sudden voltage drop of ${v}V between consecutive readings — sign of a tired battery or overload.`,
+ wSpeed:v=>`Top speed ${v} km/h — make sure it is within your drone's capability and area limits.`,
+ wDrain:v=>`Fast battery drain: ${v}%/min — check payload weight, wind and battery health.`,
+ wOk:"No safety warnings in the last analyzed log within your current limits. Safe flying!",
+ battFlights:"flights",battCycles:"cycles",battDrain:"avg drain %/min",health:"Health",
+ battGood:"Good condition — keep monitoring.",battMid:"Fair — watch drain and ease off aggressive flying.",
+ battBad:"Weak — consider replacing; do not fly it over people or water.",
+ maintHours:"Total flight hours",maintNext:"Next periodic service at",maintLeft:"Remaining until service",
+ maintItems:["Inspect propellers, replace cracked ones","Calibrate compass & IMU","Clean vision sensors and lens","Check arm and motor screws","Update firmware and controller batteries"],
+ preItems:[["Propellers intact and fitted","No cracks or bends; each prop direction correct"],
+  ["Battery charged and locked","Above 90%, firmly locked, no swelling"],
+  ["GPS lock sufficient","Enough satellites and Home point recorded"],
+  ["Weather and wind suitable","Wind within drone limit, no rain"],
+  ["Takeoff area safe","Away from people, wires, airports and restricted zones"],
+  ["Memory card and camera","Enough space, clean lens"],
+  ["Return-to-home set","RTH altitude above surrounding obstacles"],
+  ["Final visual check","Arms unfolded, lens cover off, no snagged cables"]]}
+};
+const t=()=>T[lang];
+const fmt=(v,d=1)=>v==null||!isFinite(v)?"—":Number(v).toFixed(d);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function logEvent(msg){const el=document.createElement("div");
+ el.textContent=new Date().toLocaleTimeString(lang==="ar"?"ar-EG":"en-GB")+" — "+msg;
+ const box=$("#events");box.prepend(el);while(box.children.length>40)box.lastChild.remove();}
+function animateNum(el,to,dec=0){const tok=(el._tok=(el._tok||0)+1);
+ if(to==null||!isFinite(to)){el.textContent="—";el.dataset.prev=0;return;}
+ const from=parseFloat(el.dataset.prev||0);el.dataset.prev=to;
+ if(REDUCED){el.textContent=to.toFixed(dec);return;}
+ const t0=performance.now();(function step(now){if(el._tok!==tok)return;
+  const p=Math.min(1,(now-t0)/650),e=1-Math.pow(1-p,3);
+  el.textContent=(from+(to-from)*e).toFixed(dec);if(p<1)requestAnimationFrame(step);})(t0);}
+function download(name,content,type){const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain;charset=utf-8"}));
+ a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+
+/* ===== CSV parsing & real analysis ===== */
+const ALIASES={time:["time","timestamp","datetime","date_time","elapsed","seconds","time_s","time_sec","flight_time","الوقت","الزمن","التوقيت"],
+ lat:["latitude","lat","gps_lat","gps latitude","خط العرض","العرض"],lon:["longitude","lon","lng","long","gps_lon","gps longitude","خط الطول","الطول"],
+ alt:["altitude","alt","height","relative_altitude","alt_m","الارتفاع"],
+ speed:["speed","velocity","ground_speed","speed_ms","speed_kmh","السرعة"],
+ batt:["battery","battery_percent","battery_pct","battery%","charge","batt","البطارية","نسبة البطارية"],
+ volt:["voltage","volt","volts","battery_voltage","الجهد"],curr:["current","amps","current_a","التيار"],
+ sats:["satellites","gps_sats","sats","satellite_count","gps satellites","الأقمار","عدد الأقمار"],
+ signal:["signal","rssi","signal_strength","الإشارة"]};
+const normHead=h=>h.toLowerCase().replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+ .replace(/\([^)]*\)/g," ").replace(/[%٪]/g," ").replace(/[_-]+/g," ").replace(/\s+/g," ").trim();
+const ALIAS_N={};for(const k in ALIASES)ALIAS_N[k]=ALIASES[k].map(normHead);
+function splitCSVLine(line,delim){const out=[];let cur="",q=false;
+ for(let i=0;i<line.length;i++){const c=line[i];
+  if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+  else if(c==='"')q=true;else if(c===delim){out.push(cur.trim());cur="";}else cur+=c;}
+ out.push(cur.trim());return out;}
+function parseTimeVal(raw){if(raw==null)return null;
+ const str=String(raw).trim().replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
+ if(!str)return null;
+ const clock=str.match(/^(\d{1,3}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/);
+ if(clock)return clock[3]==null?(+clock[1])*60+(+clock[2])
+   :(+clock[1])*3600+(+clock[2])*60+(+clock[3]);
+ const dmy=str.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+ if(dmy&&+dmy[1]>12)return new Date(+dmy[3],+dmy[2]-1,+dmy[1],
+   +(dmy[4]||0),+(dmy[5]||0),+(dmy[6]||0)).getTime()/1000;
+ const num=parseFloat(str.replace(",","."));
+ if(isFinite(num)&&!/[-/:]/.test(str)){
+  if(Math.abs(num)>1e14)return num/1e6;
+  if(Math.abs(num)>1e11)return num/1000;
+  return num;}
+ const dt=Date.parse(str);return isFinite(dt)?dt/1000:null;}
+function parseCSV(text){
+ const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(l=>l.trim().length);
+ if(lines.length<3)return null;
+ const counts={",":(lines[0].match(/,/g)||[]).length,
+  ";":(lines[0].match(/;/g)||[]).length,"\t":(lines[0].match(/\t/g)||[]).length};
+ const delim=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+ const rawHeads=splitCSVLine(lines[0],delim);
+ const heads=rawHeads.map(normHead);
+ const col={};for(const key in ALIAS_N){
+  const i=heads.findIndex(h=>ALIAS_N[key].includes(h));if(i>=0)col[key]=i;}
+ const measureCols=Object.keys(col).filter(k=>k!=="time");
+ if(!measureCols.length)return null;
+ let speedUnit=null;
+ if(col.speed!=null){const rh=rawHeads[col.speed].toLowerCase();
+  if(/km\/?h|kmh/.test(rh))speedUnit="kmh";
+  else if(/m\/?s|_ms/.test(rh))speedUnit="ms";}
+ const rows=[];
+ for(let li=1;li<lines.length;li++){
+  const cells=splitCSVLine(lines[li],delim);const r={};
+  for(const key in col){const raw=cells[col[key]];
+   if(key==="time")r.time=parseTimeVal(raw);
+   else{const str=String(raw??"")
+     .replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",",".");
+    const num=parseFloat(str);r[key]=isFinite(num)?num:null;}}
+  if(Object.values(r).some(v=>v!=null))rows.push(r);}
+ const hasMeasure=rows.some(r=>measureCols.some(k=>r[k]!=null));
+ return rows.length>=2&&hasMeasure?{rows,cols:Object.keys(col),speedUnit}:null;}
+const hav=(a,b,c,d)=>{const R=6371000,p=Math.PI/180;
+ const x=Math.sin((c-a)*p/2)**2+Math.cos(a*p)*Math.cos(c*p)*Math.sin((d-b)*p/2)**2;
+ return 2*R*Math.asin(Math.sqrt(Math.min(1,x)));};
+const minOf=a=>a.length?a.reduce((m,v)=>v<m?v:m,Infinity):null;
+const maxOf=a=>a.length?a.reduce((m,v)=>v>m?v:m,-Infinity):null;
+function analyzeRows(rows,speedUnit){
+ const num=k=>rows.map(r=>r[k]).filter(v=>v!=null&&isFinite(v));
+ const times=num("time"),alts=num("alt");
+ const batts=num("batt").map(v=>Math.min(100,Math.max(0,v)));
+ const sats=num("sats"),currs=num("curr"),sigs=num("signal");
+ let speeds=num("speed").filter(v=>v>=0);
+ const unit=speedUnit||settings.speedUnit;
+ if(unit==="ms")speeds=speeds.map(v=>v*3.6);
+ let distM=0,hasGps=false,prev=null;
+ for(const r of rows){
+  const ok=r.lat!=null&&r.lon!=null&&Math.abs(r.lat)<=90&&Math.abs(r.lon)<=180
+   &&!(r.lat===0&&r.lon===0);
+  if(ok){if(prev){const d=hav(prev.lat,prev.lon,r.lat,r.lon);
+    if(d<5000){distM+=d;hasGps=true;}}prev=r;}else prev=null;}
+ const durMin=times.length>1?(maxOf(times)-minOf(times))/60:null;
+ const timed=rows.filter(r=>r.time!=null&&r.batt!=null)
+  .sort((a,b)=>a.time-b.time);
+ const clampB=v=>Math.min(100,Math.max(0,v));
+ const bFirst=timed.length?clampB(timed[0].batt):(batts.length?batts[0]:null);
+ const bLast=timed.length?clampB(timed[timed.length-1].batt)
+  :(batts.length?batts[batts.length-1]:null);
+ const drain=(bFirst!=null&&bLast!=null&&durMin>0)?(bFirst-bLast)/durMin:null;
+ let voltDrop=null;
+ for(let i=1;i<rows.length;i++){
+  if(rows[i-1].volt!=null&&rows[i].volt!=null){
+   const dt=(rows[i].time!=null&&rows[i-1].time!=null)
+    ?Math.abs(rows[i].time-rows[i-1].time):null;
+   if(dt!=null&&dt>15)continue;
+   const d=rows[i-1].volt-rows[i].volt;
+   if(voltDrop==null||d>voltDrop)voltDrop=d;}}
+ let minSats=null,locked=false;
+ for(const r of rows){if(r.sats==null)continue;
+  if(!locked&&r.sats>=8)locked=true;
+  if(locked&&(minSats==null||r.sats<minSats))minSats=r.sats;}
+ if(!locked&&sats.length)minSats=maxOf(sats);
+ return{rows:rows.length,durMin,distKm:hasGps?distM/1000:null,
+  maxAlt:alts.length?maxOf(alts):null,
+  maxSpeed:speeds.length?maxOf(speeds):null,
+  battStart:bFirst,battEnd:bLast,battMin:batts.length?minOf(batts):null,
+  drain:drain!=null&&drain>0?drain:null,voltDrop,minSats,
+  maxCurr:currs.length?maxOf(currs):null,
+  sigMin:sigs.length?minOf(sigs):null};}
+function computeWarnings(f){const L=t(),w=[];
+ if(f.battMin!=null&&f.battMin<settings.lowBatt)
+  w.push({lv:"bad",msg:L.wLowBatt(fmt(f.battMin,1),settings.lowBatt)});
+ if(f.maxAlt!=null&&f.maxAlt>settings.altLimit)
+  w.push({lv:"warn",msg:L.wAlt(fmt(f.maxAlt,1),settings.altLimit)});
+ if(f.minSats!=null&&f.minSats<8)
+  w.push({lv:"warn",msg:L.wSats(fmt(f.minSats,0))});
+ if(f.voltDrop!=null&&f.voltDrop>1.0)
+  w.push({lv:"warn",msg:L.wSag(fmt(f.voltDrop,2))});
+ if(f.maxSpeed!=null&&f.maxSpeed>60)
+  w.push({lv:"warn",msg:L.wSpeed(fmt(f.maxSpeed,1))});
+ if(f.drain!=null&&f.drain>4.5)
+  w.push({lv:"warn",msg:L.wDrain(fmt(f.drain,2))});
+ if(f.sigMin!=null&&((f.sigMin<0&&f.sigMin<-90)||(f.sigMin>=0&&f.sigMin<20)))
+  w.push({lv:"warn",msg:L.wSignal(fmt(f.sigMin,0)+(f.sigMin<0?" dBm":"%"))});
+ return w;}
+function logDrain(e){return(e.battStart!=null&&e.battEnd!=null&&e.dur>0&&e.battEnd<=e.battStart)?(e.battStart-e.battEnd)/e.dur:null;}
+function batteryStats(){
+ const map={};
+ const add=(id,drain,dur,cycles)=>{
+  id=String(id||"").trim().toUpperCase();
+  if(!id&&drain==null&&cycles==null)return;
+  if(!id)id="—";
+  map[id]=map[id]||{id,flights:0,wDrain:0,wDur:0,cycles:null};
+  map[id].flights++;
+  if(drain!=null&&isFinite(drain)&&drain>0&&dur>0){
+   map[id].wDrain+=drain*dur;map[id].wDur+=dur;}
+  if(cycles!=null&&isFinite(cycles))
+   map[id].cycles=Math.max(map[id].cycles||0,Math.max(0,cycles));};
+ logbook.forEach(e=>add(e.battId,logDrain(e),e.dur,e.cycles));
+ flights.forEach(f=>{if(f.drain!=null)add("CSV",f.drain,f.durMin,null);});
+ return Object.values(map).filter(b=>b.wDur>0||b.cycles!=null).map(b=>{
+  const avgDrain=b.wDur>0?b.wDrain/b.wDur:null;
+  let health=100;
+  if(b.cycles!=null)health-=Math.min(30,b.cycles/300*30);
+  if(avgDrain!=null&&avgDrain>4.5)health-=Math.min(25,(avgDrain-4.5)*10);
+  b.avgDrain=avgDrain;
+  b.health=Math.max(0,Math.min(100,Math.round(health)));return b;});}
+function aggregate(){
+ const all=[...flights.map(f=>({dur:f.durMin,dist:f.distKm,alt:f.maxAlt,
+   speed:f.maxSpeed,drain:f.drain,warn:computeWarnings(f).length})),
+  ...logbook.map(e=>({dur:e.dur,dist:e.dist,alt:e.alt,speed:null,
+   drain:logDrain(e),
+   warn:((e.battEnd!=null&&e.battEnd<settings.lowBatt)?1:0)
+     +((e.alt!=null&&e.alt>settings.altLimit)?1:0)}))];
+ const sum=k=>{const v=all.map(x=>x[k]).filter(v=>v!=null&&isFinite(v));
+  return v.length?v.reduce((a,c)=>a+c,0):null;};
+ const max=k=>{const v=all.map(x=>x[k]).filter(v=>v!=null&&isFinite(v));
+  return v.length?maxOf(v):null;};
+ let wD=0,wT=0;
+ all.forEach(x=>{if(x.drain!=null&&x.drain>0&&x.dur>0){
+  wD+=x.drain*x.dur;wT+=x.dur;}});
+ const batts=batteryStats();
+ return{count:all.length,time:sum("dur"),dist:sum("dist"),
+  maxAlt:max("alt"),maxSpeed:max("speed"),
+  avgDrain:wT>0?wD/wT:null,warnings:sum("warn")||0,
+  minHealth:batts.length?minOf(batts.map(b=>b.health)):null};}
+
+/* ===== Rendering ===== */
+const KPI_ICONS=['<path d="M12 3v3m0 0l7-3M12 6L5 3M5 21c4-4 10-4 14 0M12 6v9"/>',
+ '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>','<path d="M4 19c5-9 11-9 16-13"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="6" r="2"/>',
+ '<path d="M12 20V6m0 0l-5 5m5-5l5 5"/>','<path d="M13 2L4 14h6l-1 8 9-12h-6z"/>',
+ '<rect x="2" y="8" width="17" height="9" rx="2"/><path d="M22 11v3M6 11v3"/>',
+ '<path d="M12 3L2 20h20z"/><path d="M12 10v4m0 3v.5"/>','<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>'];
+function renderDash(){const L=t(),a=aggregate();
+ const kpis=[[a.count,0,L.kFlights],[a.time,1,L.kTime],[a.dist,2,L.kDist],[a.maxAlt,0,L.kAlt],
+  [a.maxSpeed,0,L.kSpeed],[a.avgDrain,2,L.kDrain],[a.warnings,0,L.kWarn],[a.minHealth,0,L.kHealth]];
+ const box=$("#kpis");
+ if(box.children.length!==kpis.length)box.innerHTML=kpis.map((k,i)=>
+  `<div class="kpi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${KPI_ICONS[i]}</svg><div class="v" data-k="${i}">—</div><div class="l">${k[2]}</div></div>`).join("");
+ kpis.forEach((k,i)=>{const el=box.querySelector(`[data-k="${i}"]`);el.nextElementSibling.textContent=k[2];
+  el.classList.toggle("bad",(i===6&&k[0]>0)||(i===7&&k[0]!=null&&k[0]<60));animateNum(el,k[0],k[1]);});}
+function ctx2d(cv){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+ cv.width=Math.max(50,r.width*d);cv.height=Math.max(50,r.height*d);
+ const c=cv.getContext("2d");c.scale(d,d);return[c,r.width,r.height];}
+function downsample(vals,maxPts){
+ if(vals.length<=maxPts)return vals;
+ const out=[],step=vals.length/maxPts;
+ for(let i=0;i<maxPts;i++)out.push(vals[Math.floor(i*step)]);
+ out.push(vals[vals.length-1]);return out;}
+function lineChart(cv,vals,color,unit){const[c,w,h]=ctx2d(cv);
+ const tok=(cv._tok=(cv._tok||0)+1);
+ vals=downsample(vals,Math.max(60,Math.floor(w)));
+ const data=vals.filter(v=>v!=null&&isFinite(v));
+ const grid=()=>{c.strokeStyle="rgba(255,255,255,.12)";c.lineWidth=1;
+  for(let i=1;i<4;i++){c.beginPath();c.moveTo(34,h*i/4);
+   c.lineTo(w-8,h*i/4);c.stroke();}};
+ c.clearRect(0,0,w,h);grid();
+ if(data.length<2){c.fillStyle="#9aa7c7";c.font="13px system-ui";
+  c.textAlign="center";
+  c.fillText(lastRows?t().noCol:t().noFlight,w/2,h/2);return;}
+ const min=minOf(data),max=maxOf(data),pad=(max-min)*.12||1;
+ const X=i=>34+(w-46)*(i/(vals.length-1||1));
+ const Y=v=>h-16-(h-36)*((v-min+pad)/((max-min)+2*pad));
+ const labels=()=>{c.fillStyle="#9aa7c7";c.font="11px system-ui";
+  c.textAlign="end";c.fillText(fmt(max,0)+unit,31,Y(max)+4);
+  c.fillText(fmt(min,0)+unit,31,Y(min)+4);};
+ labels();
+ const t0=performance.now();
+ (function frame(now){if(cv._tok!==tok)return;
+  const p=REDUCED?1:Math.min(1,(now-t0)/700);
+  const n=Math.max(2,Math.floor(vals.length*p));
+  c.clearRect(0,0,w,h);grid();labels();
+  const grad=c.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,color+"55");grad.addColorStop(1,color+"00");
+  c.beginPath();let started=false,lastX=0,firstX=0;
+  for(let i=0;i<n;i++){if(vals[i]==null)continue;
+   const x=X(i),y=Y(vals[i]);
+   if(!started){c.moveTo(x,y);started=true;firstX=x;}
+   else c.lineTo(x,y);lastX=x;}
+  c.strokeStyle=color;c.lineWidth=2.4;c.lineJoin="round";c.stroke();
+  c.lineTo(lastX,h-14);c.lineTo(firstX,h-14);c.closePath();
+  c.fillStyle=grad;c.fill();
+  if(p<1)requestAnimationFrame(frame);})(t0);}
+function drawTrack(){const cv=$("#trackCv"),empty=$("#trackEmpty");
+ const tok=(cv._tok=(cv._tok||0)+1);
+ let pts=(lastRows||[]).filter(r=>r.lat!=null&&r.lon!=null
+  &&Math.abs(r.lat)<=90&&Math.abs(r.lon)<=180
+  &&!(r.lat===0&&r.lon===0));
+ if(pts.length<2){cv.style.display="none";
+  empty.style.display="block";return;}
+ pts=downsample(pts,900);
+ cv.style.display="block";empty.style.display="none";
+ const[c,w,h]=ctx2d(cv);
+ const lats=pts.map(p=>p.lat),lons=pts.map(p=>p.lon);
+ const minLa=minOf(lats),maxLa=maxOf(lats);
+ const minLo=minOf(lons),maxLo=maxOf(lons);
+ const kx=Math.cos((minLa+maxLa)/2*Math.PI/180)||1;
+ const spanX=Math.max(1e-9,(maxLo-minLo)*kx);
+ const spanY=Math.max(1e-9,maxLa-minLa);
+ const sc=Math.min((w-56)/spanX,(h-56)/spanY);
+ const X=p=>28+((p.lon-minLo)*kx)*sc+((w-56)-spanX*sc)/2;
+ const Y=p=>h-28-(p.lat-minLa)*sc-((h-56)-spanY*sc)/2;
+ const grid=()=>{c.strokeStyle="rgba(255,255,255,.10)";
+  for(let i=1;i<5;i++){c.beginPath();c.moveTo(w*i/5,0);
+   c.lineTo(w*i/5,h);c.stroke();
+   c.beginPath();c.moveTo(0,h*i/5);c.lineTo(w,h*i/5);c.stroke();}};
+ const t0=performance.now();
+ (function frame(now){if(cv._tok!==tok)return;
+  const p=REDUCED?1:Math.min(1,(now-t0)/900);
+  const n=Math.max(2,Math.floor(pts.length*p));
+  c.clearRect(0,0,w,h);grid();
+  c.beginPath();
+  for(let i=0;i<n;i++){const pt=pts[i];
+   if(i)c.lineTo(X(pt),Y(pt));else c.moveTo(X(pt),Y(pt));}
+  c.strokeStyle="#38e1ff";c.lineWidth=2.6;c.lineJoin="round";
+  c.shadowColor="rgba(56,225,255,.7)";c.shadowBlur=9;
+  c.stroke();c.shadowBlur=0;
+  const dot=(pt,col)=>{c.beginPath();c.arc(X(pt),Y(pt),7,0,7);
+   c.fillStyle=col;c.fill();c.lineWidth=2.5;
+   c.strokeStyle="#fff";c.stroke();};
+  dot(pts[0],"#2ee6a8");
+  if(p>=1)dot(pts[pts.length-1],"#ff5d73");else dot(pts[n-1],"#ffb648");
+  if(p<1)requestAnimationFrame(frame);})(t0);}
+function renderWarnings(){const L=t(),box=$("#warnList");
+ const last=flights[flights.length-1];
+ if(!last){box.innerHTML=`<div class="empty">${L.noFlight}</div>`;return;}
+ const ws=computeWarnings(last);
+ box.innerHTML=ws.length?ws.map(w=>
+  `<div class="warnItem ${w.lv}"><span>${w.lv==="bad"?"⛔":"⚠️"}</span><span>${esc(w.msg)}</span></div>`).join("")
+  :`<div class="warnItem ok"><span>✅</span><span>${L.wOk}</span></div>`;}
+function renderFlights(){const L=t();
+ $("#flightHead").innerHTML=L.thFlight.map(h=>`<th scope="col">${h}</th>`).join("");
+ $("#flightEmpty").style.display=flights.length?"none":"block";
+ $("#flightBody").innerHTML=flights.map((f,i)=>{
+  const wn=computeWarnings(f).length;
+  return `<tr><td>${esc(f.name||"—")}<br><span class="tag">${fmt(f.rows,0)} ${L.rows}</span></td>
+  <td>${fmt(f.durMin,1)}</td><td>${fmt(f.distKm,2)}</td><td>${fmt(f.maxAlt,0)}</td><td>${fmt(f.maxSpeed,0)}</td>
+  <td>${fmt(f.drain,2)}</td><td>${wn?`<span class="tag bad">${wn}</span>`:`<span class="tag ok">0</span>`}</td>
+  <td><button class="btn small danger" data-delf="${i}" aria-label="${L.del} ${esc(f.name||"")}">${L.del}</button></td></tr>`;}).join("");
+ $$("[data-delf]").forEach(b=>b.onclick=()=>{
+  const gone=flights.splice(+b.dataset.delf,1)[0];
+  if(gone&&gone.name===lastName){lastRows=null;lastName="";lastMap=null;}
+  if(!flights.length){lastRows=null;lastName="";lastMap=null;}
+  LS.set("flights",flights);logEvent(L.evDeleted);renderAll();});}
+function renderLogbook(){const L=t();
+ $("#logHead").innerHTML=L.thLog.map(h=>`<th scope="col">${h}</th>`).join("");
+ $("#logEmpty").style.display=logbook.length?"none":"block";
+ $("#logBody").innerHTML=logbook.map((e,i)=>`<tr><td>${esc(e.date)}</td><td>${esc(e.drone||"—")}</td>
+  <td><span class="tag">${esc(e.battId||"—")}</span></td><td>${fmt(e.dur,1)}</td><td>${fmt(e.dist,2)}</td>
+  <td>${fmt(e.alt,0)}</td><td>${e.battStart!=null&&e.battEnd!=null?fmt(e.battStart,0)+" → "+fmt(e.battEnd,0):"—"}</td>
+  <td>${fmt(logDrain(e),2)}</td><td>${esc(e.notes||"")}</td>
+  <td><button class="btn small danger" data-dell="${i}" aria-label="${L.del} ${esc(e.date||"")}">${L.del}</button></td></tr>`).join("");
+ $$("[data-dell]").forEach(b=>b.onclick=()=>{
+  logbook.splice(+b.dataset.dell,1);LS.set("logbook",logbook);
+  logEvent(L.evDeleted);renderAll();});}
+function renderBattery(){const L=t(),batts=batteryStats(),box=$("#battList");
+ if(!batts.length){box.innerHTML=`<div class="empty">${L.battEmpty}</div>`;return;}
+ box.innerHTML=batts.map(b=>{
+  const advice=b.health>=80?L.battGood:b.health>=60?L.battMid:L.battBad;
+  return `<div style="border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:12px;background:rgba(10,16,32,.4)">
+  <div class="row" style="justify-content:space-between"><b style="font-size:16px">🔋 ${esc(b.id)}</b>
+  <span class="tag ${b.health>=80?"ok":b.health<60?"bad":""}">${L.health} ${b.health}%</span></div>
+  <div class="meter" role="progressbar" aria-valuenow="${b.health}" aria-valuemin="0" aria-valuemax="100" aria-label="${L.health} ${esc(b.id)}" style="margin:11px 0"><i class="${b.health<60?"low":""}" data-w="${b.health}" style="width:0%"></i></div>
+  <div style="color:var(--mut);font-size:13px;line-height:1.9">${b.flights} ${L.battFlights} ·
+   ${b.cycles!=null?fmt(b.cycles,0)+" "+L.battCycles+" · ":""}${L.battDrain}: <b style="color:var(--txt)">${fmt(b.avgDrain,2)}</b><br>${advice}</div></div>`;}).join("");
+ requestAnimationFrame(()=>$$("#battList .meter i").forEach(
+  el=>el.style.width=el.dataset.w+"%"));}
+function checkPct(){const items=t().preItems;
+ const done=items.filter((_,i)=>checks[i]).length;
+ const pct=Math.round(done/items.length*100);
+ $("#prePct").textContent=pct+"% ("+done+"/"+items.length+")";
+ const bar=$("#preBar");bar.style.width=pct+"%";
+ bar.classList.toggle("low",pct<100);return pct;}
+function renderCheck(){const L=t(),items=L.preItems;
+ const today=new Date().toDateString();
+ if(checks._day&&checks._day!==today&&Object.keys(checks).length>1){
+  checks={_day:today};LS.set("checks",checks);}
+ $("#preList").innerHTML=items.map((it,i)=>
+  `<label class="check ${checks[i]?"done":""}">
+  <input type="checkbox" data-chk="${i}" ${checks[i]?"checked":""}>
+  <span><b>${it[0]}</b><span>${it[1]}</span></span></label>`).join("");
+ $$("[data-chk]").forEach(cb=>cb.onchange=()=>{
+  checks[cb.dataset.chk]=cb.checked;checks._day=today;
+  LS.set("checks",checks);
+  cb.closest(".check").classList.toggle("done",cb.checked);
+  if(checkPct()===100)logEvent(L.evCheck(100));});
+ checkPct();}
+function renderMaint(){const L=t(),a=aggregate();
+ const hours=(a.time||0)/60;
+ const next=lastMaint+10,left=next-hours,due=left<=0;
+ const pct=Math.min(100,Math.max(0,(hours-lastMaint)/10*100));
+ $("#maintBody").innerHTML=`
+  <div class="kpis">
+   <div class="kpi"><div class="v">${fmt(hours,2)}</div><div class="l">${L.maintHours}</div></div>
+   <div class="kpi"><div class="v">${fmt(next,1)}h</div><div class="l">${L.maintNext}</div></div>
+   <div class="kpi"><div class="v ${due?"bad":""}">${due?"0":fmt(left,2)}h</div><div class="l">${due?L.maintDue:L.maintLeft}</div></div></div>
+  <div class="meter" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" style="margin:14px 0"><i class="${due?"low":""}" style="width:${pct}%"></i></div>
+  ${L.maintItems.map(m=>`<div class="warnItem ${due?"bad":left<1?"warn":"ok"}"><span>${due?"⛔":left<1?"⚠️":"🔧"}</span><span>${m}</span></div>`).join("")}
+  <div class="row" style="margin-top:12px"><button class="btn small" id="maintDone">${L.maintDoneBtn}</button>
+  <span style="color:var(--mut);font-size:12.5px">${L.maintNote}</span></div>`;
+ $("#maintDone").onclick=()=>{lastMaint=hours;
+  LS.set("lastMaint",lastMaint);logEvent(L.evMaintDone);renderMaint();};}
+function renderCharts(){
+ const rows=lastRows||[];
+ const unit=lastSpeedUnit||settings.speedUnit;
+ lineChart($("#altCv"),rows.map(r=>r.alt),"#38e1ff","m");
+ lineChart($("#battCv"),rows.map(r=>r.batt==null?null:Math.min(100,Math.max(0,r.batt))),"#2ee6a8","%");
+ lineChart($("#speedCv"),rows.map(r=>r.speed==null?null:(unit==="ms"?r.speed*3.6:r.speed)),"#ffb648","");}
+function renderAll(){const L=t();
+ $("#mapInfo").textContent=lastMap?
+  `${lastMap.name}: ${lastMap.rows} ${L.rows} · ${L.cols}: ${lastMap.cols.join(", ")}`:"";
+ renderDash();renderWarnings();renderFlights();renderLogbook();
+ renderBattery();renderCheck();renderMaint();drawTrack();renderCharts();}
+
+/* ===== Wiring ===== */
+function applyLang(){const L=t();
+ document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ $$("[data-i]").forEach(el=>{const v=L[el.dataset.i];if(typeof v==="string")el.textContent=v;});
+ $("#langBtn").textContent=lang==="ar"?"English":"عربي";
+ $("#sabInput").placeholder=lang==="ar"?"اسأل صابونة عن المشروع أو بيانات طيرانك…":"Ask Sabouna about the project or your flight data…";
+ sabQuickRender();renderAll();}
+$("#langBtn").onclick=()=>{lang=lang==="ar"?"en":"ar";LS.set("lang",lang);applyLang();};
+$$(".tab").forEach(tab=>tab.onclick=()=>{$$(".tab").forEach(x=>{
+  x.classList.toggle("on",x===tab);
+  x.setAttribute("aria-selected",x===tab?"true":"false");});
+ $$(".page").forEach(p=>p.classList.toggle("on",p.id==="page-"+tab.dataset.page));
+ requestAnimationFrame(()=>{drawTrack();renderCharts();});});
+function syncSettings(){$("#setAlt").value=settings.altLimit;$("#setBatt").value=settings.lowBatt;
+ $("#setSpeed").value=settings.speedUnit;}
+[["#setAlt","altLimit",10,1000],["#setBatt","lowBatt",5,60]].forEach(([sel,key,lo,hi])=>{
+ $(sel).onchange=e=>{settings[key]=clampN(e.target.value,lo,hi,settings[key]);
+  e.target.value=settings[key];LS.set("settings",settings);renderAll();};});
+$("#setSpeed").onchange=e=>{settings.speedUnit=e.target.value;
+ LS.set("settings",settings);renderAll();};
+async function handleFiles(files){const L=t();
+ for(const file of files){
+  if(file.size>30*1024*1024){logEvent(L.evBig(file.name));continue;}
+  try{const text=await file.text();const parsed=parseCSV(text);
+   if(!parsed){logEvent(L.evBadFile(file.name));continue;}
+   const sum=analyzeRows(parsed.rows,parsed.speedUnit);
+   if(flights.some(f=>f.name===file.name&&f.rows===sum.rows
+     &&Math.abs((f.durMin||0)-(sum.durMin||0))<0.001)){
+    logEvent(L.evDup(file.name));continue;}
+   sum.name=file.name;sum.at=Date.now();
+   flights.push(sum);LS.set("flights",flights);
+   lastRows=parsed.rows;lastName=file.name;
+   lastSpeedUnit=parsed.speedUnit;
+   lastMap={name:file.name,rows:parsed.rows.length,cols:parsed.cols};
+   if(parsed.cols.length<3)logEvent(L.evFew(file.name));
+   logEvent(L.evAnalyzed(file.name,parsed.rows.length));
+  }catch(err){logEvent(L.evBadFile(file.name));}}
+ renderAll();}
+const drop=$("#drop"),fileIn=$("#fileIn");
+drop.onclick=()=>fileIn.click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fileIn.click();}};
+fileIn.onchange=()=>{handleFiles([...fileIn.files]);fileIn.value="";};
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>handleFiles([...e.dataTransfer.files]));
+["dragover","drop"].forEach(ev=>addEventListener(ev,e=>e.preventDefault()));
+$("#tplBtn").onclick=()=>{download("drone-flight-log-template.csv",
+ "\uFEFFtime_s,latitude,longitude,altitude,speed_ms,battery,voltage,current,satellites,signal\n","text/csv;charset=utf-8");
+ logEvent(t().evTpl);};
+$("#reportBtn").onclick=()=>{const L=t(),a=aggregate();
+ if(!a.count){logEvent(L.evNoReport);return;}
+ const lines=[`# ${L.title}`,"المبرمج مرتضى · Programmer Mortada","",
+  `- ${L.kFlights}: ${a.count}`,`- ${L.kTime}: ${fmt(a.time,1)}`,
+  `- ${L.kDist}: ${fmt(a.dist,2)}`,`- ${L.kAlt}: ${fmt(a.maxAlt,0)}`,
+  `- ${L.kSpeed}: ${fmt(a.maxSpeed,0)}`,`- ${L.kDrain}: ${fmt(a.avgDrain,2)}`,
+  `- ${L.kWarn}: ${a.warnings}`,`- ${L.kHealth}: ${fmt(a.minHealth,0)}`,"",
+  "## "+L.flightsT,
+  ...flights.map(f=>`- ${f.name}: ${fmt(f.durMin,1)} ${L.fDur}, ${fmt(f.distKm,2)} ${L.fDist}, ${L.fAlt} ${fmt(f.maxAlt,0)}, ${L.battDrain} ${fmt(f.drain,2)}${f.maxCurr!=null?`, max current ${fmt(f.maxCurr,1)}A`:""}, ${L.kWarn} ${computeWarnings(f).length}`),
+  "","## "+L.logListT,
+  ...logbook.map(e=>`- ${e.date} ${e.drone||""} [${e.battId||"-"}]: ${fmt(e.dur,1)} ${L.fDur}, ${fmt(e.dist,2)} ${L.fDist}, ${L.battDrain} ${fmt(logDrain(e),2)}`),
+  "","## "+L.battT,
+  ...batteryStats().map(b=>`- ${b.id}: ${L.health} ${b.health}%, ${b.flights} ${L.battFlights}, ${L.battDrain} ${fmt(b.avgDrain,2)}`)];
+ download("drone-flight-report.md",lines.join("\n"),
+  "text/markdown;charset=utf-8");logEvent(L.evReport);};
+$("#exportCsv").onclick=()=>{const L=t();
+ if(!logbook.length){logEvent(L.logEmpty);return;}
+ const head="date,drone,battery_id,duration_min,distance_km,max_alt_m,battery_start,battery_end,cycles,notes";
+ const q=v=>{let str=String(v??"");
+  if(/^[=+\-@\t\r]/.test(str))str="'"+str;
+  return `"${str.replace(/"/g,'""')}"`;};
+ const body=logbook.map(e=>[q(e.date),q(e.drone),q(e.battId),
+  e.dur,e.dist??"",e.alt??"",e.battStart??"",e.battEnd??"",
+  e.cycles??"",q(e.notes)].join(","));
+ download("drone-logbook.csv","\uFEFF"+[head,...body].join("\n"),
+  "text/csv;charset=utf-8");logEvent(L.evExport);};
+const numOrNull=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:null;};
+$("#logForm").onsubmit=e=>{e.preventDefault();
+ const entry={date:$("#fDate").value,drone:$("#fDrone").value.trim(),battId:$("#fBattId").value.trim(),
+  dur:numOrNull("#fDur"),dist:numOrNull("#fDist"),alt:numOrNull("#fAlt"),
+  battStart:numOrNull("#fBattStart"),battEnd:numOrNull("#fBattEnd"),
+  cycles:numOrNull("#fCycles"),notes:$("#fNotes").value.trim()};
+ if(!entry.date||!(entry.dur>0))return;
+ const L=t();
+ if(entry.battStart!=null&&entry.battEnd!=null&&entry.battEnd>entry.battStart){
+  logEvent(L.evBattOrder);return;}
+ const today=new Date();today.setHours(23,59,59,999);
+ if(new Date(entry.date+"T00:00:00")>today){logEvent(L.evFuture);return;}
+ entry.dur=Math.min(entry.dur,1440);
+ if(entry.dist!=null)entry.dist=Math.max(0,Math.min(entry.dist,10000));
+ if(entry.alt!=null)entry.alt=Math.max(0,Math.min(entry.alt,20000));
+ if(entry.cycles!=null)entry.cycles=Math.max(0,Math.min(entry.cycles,100000));
+ logbook.unshift(entry);LS.set("logbook",logbook);e.target.reset();
+ $("#fDate").value=localToday();
+ logEvent(t().evAdded);renderAll();};
+$("#preReset").onclick=()=>{checks={_day:new Date().toDateString()};
+ LS.set("checks",checks);renderCheck();logEvent(t().reset);};
+function localToday(){const d=new Date();
+ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")
+  +"-"+String(d.getDate()).padStart(2,"0");}
+
+/* ===== Sabouna AI ===== */
+const QUICK={ar:["ما هذا المشروع؟","كيف أرفع سجل طيران؟","لخّص بيانات طيراني","كيف تُحسب صحة البطارية؟","من صنعك؟"],
+ en:["What is this project?","How do I upload a flight log?","Summarize my flight data","How is battery health computed?","Who made you?"]};
+let sabHistory=[],sabGreeted=false;
+const pupils=$$("#sabBtn .pupil");
+let pupilRaf=0;
+addEventListener("pointermove",e=>{if(REDUCED||pupilRaf)return;
+ pupilRaf=requestAnimationFrame(()=>{pupilRaf=0;
+  const b=$("#sabBtn").getBoundingClientRect();
+  const dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2);
+  const a=Math.atan2(dy,dx),d=Math.min(3.4,Math.hypot(dx,dy)/60);
+  pupils.forEach(p=>p.style.transform=
+   `translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px)`);});});
+function sabSay(text,who){const d=document.createElement("div");d.className="msg "+who;d.textContent=text;
+ $("#sabMsgs").appendChild(d);$("#sabMsgs").scrollTop=1e9;return d;}
+function sabQuickRender(){$("#sabQuick").innerHTML=QUICK[lang].map(q=>`<button type="button">${q}</button>`).join("");
+ $$("#sabQuick button").forEach(b=>b.onclick=()=>sabAsk(b.textContent));}
+function sabOpen(){$("#sabPanel").classList.add("open");$("#sabBtn").setAttribute("aria-expanded","true");
+ if(!sabGreeted){sabGreeted=true;sabSay(lang==="ar"
+  ?"أهلاً! أنا صابونة AI 🧼 اسألني عن المشروع، بيانات طيرانك الحالية، صحة بطارياتك، أو أي سؤال عام."
+  :"Hi! I'm Sabouna AI 🧼 Ask me about the project, your current flight data, battery health, or anything general.","bot");}
+ $("#sabInput").focus();}
+function sabClose(){$("#sabPanel").classList.remove("open");
+ $("#sabBtn").setAttribute("aria-expanded","false");$("#sabBtn").focus();}
+addEventListener("keydown",e=>{if(e.key==="Escape"
+ &&$("#sabPanel").classList.contains("open"))sabClose();});
+$("#sabBtn").onclick=()=>$("#sabPanel").classList.contains("open")?sabClose():sabOpen();
+$("#sabClose").onclick=sabClose;
+function sabLocal(q){const a=aggregate(),ar=lang==="ar";
+ const s=q.toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"");
+ const has=(...ws)=>ws.some(w=>s.includes(w));
+ if(has("من صنع","من طور","من عملك","من سواك","من انشأك","من أنشأك","من هو المبرمج مرتضى","who made","who developed","who created","who built","your developer","your creator","مطورك","صانعك"))
+  return ar?"صنعني وطوّرني المبرمج مرتضى، وأنا صابونة AI مساعد هذا المشروع."
+           :"I was made and developed by Programmer Mortada (المبرمج مرتضى), and I am Sabouna AI, this project's assistant.";
+ if(has("اسمك","من انت","من أنت","your name","who are you"))
+  return ar?"أنا صابونة AI 🧼 المساعد داخل هذا المشروع، من صنع المبرمج مرتضى."
+           :"I am Sabouna AI 🧼 the assistant inside this project, made by Programmer Mortada.";
+ if(has("ما هذا","شنو هذا","what is this","المشروع","project"))
+  return ar?"هذا محلّل سجلات طيران المسيّرات وصحة البطارية من المبرمج مرتضى: ارفع سجل CSV حقيقي فيحسب المسافة بصيغة Haversine ويرسم مسار GPS والارتفاع والسرعة واستهلاك البطارية وتنبيهات السلامة، مع سجل طيران وصحة بطارية وقائمة فحص قبل الإقلاع — كله محلياً في متصفحك."
+           :"This is the Drone Flight Log & Battery Health Analyzer by Programmer Mortada: upload a real CSV log and it computes Haversine distance, plots the GPS track, altitude, speed, battery drain and safety warnings, with a logbook, battery health and pre-flight checklist — all locally in your browser.";
+ if(has("ارفع سجل","أرفع سجل","رفع سجل","upload","سجل طيران","flight log"))
+  return ar?"في تبويب «تحليل سجل CSV» اسحب ملفك أو اضغط للاختيار. الأعمدة المدعومة: time, latitude, longitude, altitude, speed, battery, voltage, satellites (وبالعربي أيضاً). نزّل القالب من نفس التبويب إن أردت الصيغة الجاهزة، وانتبه لوحدة عمود السرعة في لوحة التحكم."
+           :"In the “Analyze CSV Log” tab, drop your file or click to choose. Supported columns: time, latitude, longitude, altitude, speed, battery, voltage, satellites (Arabic headers too). Download the template there for the ready format, and mind the speed-column unit in the dashboard.";
+ if(has("صحة البطارية","battery health"))
+  return ar?"صحة البطارية = 100 − تآكل الدورات (الدورات÷300×30 بحد 30) − عقوبة استهلاك سريع فوق 4.5٪/دقيقة (بحد 25). الاستهلاك من بياناتك: (بطارية البداية − النهاية) ÷ المدة. أدنى صحة عندك الآن: "+fmt(a.minHealth,0)+"٪."
+           :"Battery health = 100 − cycle wear (cycles÷300×30, capped 30) − fast-drain penalty above 4.5%/min (capped 25). Drain comes from your data: (start − end battery) ÷ duration. Your lowest health now: "+fmt(a.minHealth,0)+"%.";
+ if(has("لخص","لخّص","بياناتي","summar","my data","طيراني","flight data","مؤشرات","dashboard","لوحة"))
+  return ar?`بياناتك الحالية: ${a.count} رحلة، ${fmt(a.time,1)} دقيقة طيران، ${fmt(a.dist,2)} كم، أقصى ارتفاع ${fmt(a.maxAlt,0)}م، أقصى سرعة ${fmt(a.maxSpeed,0)} كم/س، متوسط استهلاك ${fmt(a.avgDrain,2)}٪/دقيقة، ${a.warnings} تنبيه سلامة، أدنى صحة بطارية ${fmt(a.minHealth,0)}٪.`
+           :`Your current data: ${a.count} flights, ${fmt(a.time,1)} flight minutes, ${fmt(a.dist,2)} km, max altitude ${fmt(a.maxAlt,0)}m, max speed ${fmt(a.maxSpeed,0)} km/h, avg drain ${fmt(a.avgDrain,2)}%/min, ${a.warnings} safety warnings, lowest battery health ${fmt(a.minHealth,0)}%.`;
+ if(has("فحص","checklist","قبل الإقلاع","pre-flight","preflight"))
+  return ar?"تبويب «فحص قبل الإقلاع» فيه 8 بنود حقيقية: مراوح، بطارية، GPS، طقس، منطقة آمنة، ذاكرة، عودة للمنزل، فحص بصري — مع نسبة اكتمال وصيانة مستحقة محسوبة من ساعات طيرانك."
+           :"The Pre-Flight tab has 8 real items: propellers, battery, GPS, weather, safe area, memory card, return-to-home, visual check — with completion % and maintenance due computed from your flight hours.";
+ if(has("خصوصية","privacy","بياناتي تروح","بياناتي آمنة","my data safe"))
+  return ar?"بيانات طيرانك لا تغادر جهازك: التحليل والسجل والحفظ كلها محلية. فقط أسئلتك العامة لي تُرسل إلى خادم صابونة، دون أي بيانات طيران."
+           :"Your flight data never leaves your device: analysis, logbook and storage are all local. Only your general questions to me go to the Sabouna server, with no flight data.";
+ if(/^(سلام|السلام عليكم|مرحبا|هلا|hello|hi|hey)[\s!؟?.]*$/.test(s.trim()))
+  return ar?"أهلاً بيك! اسألني عن المشروع أو بيانات طيرانك، أو جرّب الأسئلة السريعة تحت."
+           :"Hello! Ask me about the project or your flight data, or try the quick questions below.";
+ return null;}
+let sabBusy=false;
+async function sabAsk(q){q=(q||"").trim();if(!q||sabBusy)return;
+ sabSay(q,"me");$("#sabInput").value="";
+ const local=sabLocal(q);
+ if(local){sabSay(local,"bot");return;}
+ sabBusy=true;
+ const think=sabSay(lang==="ar"?"صابونة تفكّر…":"Sabouna is thinking…","bot think");
+ const unavailable=lang==="ar"
+  ?"عذراً، خادم صابونة غير متاح حالياً للأسئلة العامة — أسئلة المشروع وبيانات طيرانك أجيبها محلياً فوراً."
+  :"Sorry, the Sabouna server is unavailable right now for general questions — project and flight-data questions I answer locally right away.";
+ try{const ctl=new AbortController();
+  const timer=setTimeout(()=>ctl.abort(),20000);
+  const r=await fetch("https://sabouna-ai-production.up.railway.app/api/assistant/chat",
+   {method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,
+    body:JSON.stringify({message:q,project:"drone-flight-log-analyzer",lang,
+     history:sabHistory.slice(-10)})});
+  clearTimeout(timer);
+  const data=await r.json().catch(()=>({}));
+  think.remove();
+  if(r.ok&&typeof data.reply==="string"&&data.reply){
+   sabSay(data.reply,"bot");
+   sabHistory.push({role:"user",content:q},
+    {role:"assistant",content:data.reply});
+   if(sabHistory.length>20)sabHistory=sabHistory.slice(-20);}
+  else sabSay(typeof data.error==="string"&&data.error?data.error:unavailable,"bot");
+ }catch(e){think.remove();sabSay(unavailable,"bot");}
+ sabBusy=false;}
+$("#sabForm").onsubmit=e=>{e.preventDefault();sabAsk($("#sabInput").value);};
+
+/* ===== Init ===== */
+syncSettings();
+$("#fDate").value=localToday();
+applyLang();
+logEvent(t().evReady);
+let resizeT;addEventListener("resize",()=>{clearTimeout(resizeT);
+ resizeT=setTimeout(()=>{drawTrack();renderCharts();},180);});
+</script>
+</body>
+</html>
