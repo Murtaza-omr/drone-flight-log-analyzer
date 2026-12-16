@@ -1,3 +1,17 @@
+<!-- discoverability-v1 -->
+<div align="center">
+
+<img src="assets/banner.svg" alt="Drone Flight Log & Battery Health Analyzer | محلّل سجلات طيران المسيّرات وصحة البطارية" width="100%"/>
+
+[![Live Demo](https://img.shields.io/badge/▶_Live_Demo-Open_Now-e11d2e?style=for-the-badge)](https://murtaza-omr.github.io/drone-flight-log-analyzer/)
+[![GitHub Stars](https://img.shields.io/github/stars/Murtaza-omr/drone-flight-log-analyzer?style=for-the-badge&color=yellow)](https://github.com/Murtaza-omr/drone-flight-log-analyzer/stargazers)
+[![Last Commit](https://img.shields.io/github/last-commit/Murtaza-omr/drone-flight-log-analyzer?style=for-the-badge)](https://github.com/Murtaza-omr/drone-flight-log-analyzer/commits)
+[![Arabic / English](https://img.shields.io/badge/Arabic_%2F_English-bilingual-green?style=for-the-badge)](https://murtaza-omr.github.io/drone-flight-log-analyzer/)
+
+### ▶️ [جرّبه الآن مباشرة | Try the Live Demo](https://murtaza-omr.github.io/drone-flight-log-analyzer/)
+
+</div>
+
 # محلّل سجلات طيران المسيّرات وصحة البطارية
 # Drone Flight Log & Battery Health Analyzer
 
@@ -42,3 +56,14 @@ A real in-browser drone flight-log analyzer, in the spirit of Airdata/Dronelogbo
 - No fake data or simulation: every indicator is computed from your actual files/entries; empty states are shown honestly. Flight summaries and the logbook persist locally; raw CSV rows stay in session memory only. Analysis & safety tool only — no drone control. Follow local flight laws.
 
 **الاعتماد | Credit: المبرمج مرتضى · Programmer Mortada**
+
+---
+
+## 🔎 كلمات بحث | Keywords
+
+**English:** drone flight log analyzer, UAV telemetry, GPS track analysis, battery health, drone logbook, pre-flight checklist, Arabic RTL, bilingual web app, real dashboard, Sabouna AI assistant, Programmer Mortada.
+
+**بالعربي:** تحليل سجلات طيران مسيّرات، صحة بطارية الدرون، مسار GPS، فحص قبل الإقلاع، تطبيق ويب عربي إنجليزي، لوحة تحكم حقيقية، مساعد صابونة AI، المبرمج مرتضى.
+
+**Topics:** `drone · uav · flight-log · telemetry · battery-health · gps · logbook · arabic`
+
