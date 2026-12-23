@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>محلّل سجلات طيران المسيّرات | Drone Flight Log Analyzer — المبرمج مرتضى</title>
-<meta name="description" content="Real drone flight-log analysis in your browser: CSV telemetry, GPS track, battery health, logbook and pre-flight checklist. By Programmer Mortada.">
+<title>محلّل سجلات طيران المسيّرات | Drone Flight Log Analyzer — المطور مرتضى</title>
+<meta name="description" content="Real drone flight-log analysis in your browser: CSV telemetry, GPS track, battery health, logbook and pre-flight checklist. By Developer Mortada.">
 <style>
 :root{--bg:#070b16;--panel:rgba(255,255,255,.055);--panel2:rgba(255,255,255,.09);--line:rgba(255,255,255,.13);
 --txt:#eef2ff;--mut:#9aa7c7;--acc:#38e1ff;--acc2:#7c5cff;--ok:#2ee6a8;--warn:#ffb648;--bad:#ff5d73;--red:#ff2e3e;
@@ -266,7 +266,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;margin-top:26px;line-he
  <div id="events" aria-live="polite"></div>
 </section>
 
-<footer><span data-i="foot"></span><br>المبرمج مرتضى · Programmer Mortada</footer>
+<footer><span data-i="foot"></span><br>المطور مرتضى · Developer Mortada</footer>
 </div>
 
 <button id="sabBtn" aria-label="Sabouna AI" aria-expanded="false"><span class="eye l"><span class="pupil"></span></span><span class="eye r"><span class="pupil"></span></span></button>
@@ -300,7 +300,7 @@ let lastRows=null,lastName="",lastMap=null,lastSpeedUnit=null;
 const T={
 ar:{title:"محلّل سجلات طيران المسيّرات وصحة البطارية",
  subtitle:"حلّل سجل طيرانك الحقيقي (CSV) داخل المتصفح: مسار GPS، ارتفاع، سرعة، استهلاك بطارية وتنبيهات سلامة — مع سجل طيران وصحة بطارية وقائمة فحص قبل الإقلاع. بياناتك لا تغادر جهازك.",
- credit:"باسم المبرمج مرتضى · Programmer Mortada",dash:"لوحة التحكم الحية",live:"مؤشرات محسوبة من بياناتك الفعلية",
+ credit:"باسم المطور مرتضى · Developer Mortada",dash:"لوحة التحكم الحية",live:"مؤشرات محسوبة من بياناتك الفعلية",
  altLimit:"حد الارتفاع للتنبيه",lowBatt:"تنبيه بطارية منخفضة",speedUnit:"وحدة عمود السرعة في CSV",
  tabAnalyze:"تحليل سجل CSV",tabLog:"سجل الطيران",tabBatt:"صحة البطارية",tabCheck:"فحص قبل الإقلاع",
  upTitle:"رفع سجل طيران CSV",upHint:"يدعم أعمدة عربية/إنجليزية: الوقت (ثوانٍ أو mm:ss أو تاريخ)، خط العرض/الطول، الارتفاع، السرعة، البطارية٪، الجهد، التيار (أقصى تيار في التقرير)، أقمار GPS، الإشارة (تنبيه عند ضعفها). تُكتشف الأعمدة تلقائياً وتُحسب المسافة بصيغة Haversine الحقيقية. يمكنك رفع عدة ملفات.",
@@ -368,7 +368,7 @@ ar:{title:"محلّل سجلات طيران المسيّرات وصحة البط
   ["فحص بصري أخير","أذرع مفتوحة، حماية عدسة منزوعة، لا أسلاك عالقة"]]},
 en:{title:"Drone Flight Log & Battery Health Analyzer",
  subtitle:"Analyze your real flight log (CSV) in the browser: GPS track, altitude, speed, battery drain and safety warnings — plus a logbook, battery health and a pre-flight checklist. Your data never leaves your device.",
- credit:"By Programmer Mortada · المبرمج مرتضى",dash:"Live Dashboard",live:"Indicators computed from your actual data",
+ credit:"By Developer Mortada · المطور مرتضى",dash:"Live Dashboard",live:"Indicators computed from your actual data",
  altLimit:"Altitude alert limit",lowBatt:"Low-battery alert",speedUnit:"CSV speed column unit",
  tabAnalyze:"Analyze CSV Log",tabLog:"Flight Logbook",tabBatt:"Battery Health",tabCheck:"Pre-Flight Check",
  upTitle:"Upload a flight-log CSV",upHint:"Supports Arabic/English columns: time (seconds, mm:ss, or datetime), latitude/longitude, altitude, speed, battery %, voltage, current (max current in the report), GPS satellites, signal (weak-signal warning). Columns are auto-detected and distance is computed with the real Haversine formula. Multiple files allowed.",
@@ -854,7 +854,7 @@ $("#tplBtn").onclick=()=>{download("drone-flight-log-template.csv",
  logEvent(t().evTpl);};
 $("#reportBtn").onclick=()=>{const L=t(),a=aggregate();
  if(!a.count){logEvent(L.evNoReport);return;}
- const lines=[`# ${L.title}`,"المبرمج مرتضى · Programmer Mortada","",
+ const lines=[`# ${L.title}`,"المطور مرتضى · Developer Mortada","",
   `- ${L.kFlights}: ${a.count}`,`- ${L.kTime}: ${fmt(a.time,1)}`,
   `- ${L.kDist}: ${fmt(a.dist,2)}`,`- ${L.kAlt}: ${fmt(a.maxAlt,0)}`,
   `- ${L.kSpeed}: ${fmt(a.maxSpeed,0)}`,`- ${L.kDrain}: ${fmt(a.avgDrain,2)}`,
@@ -934,15 +934,15 @@ $("#sabClose").onclick=sabClose;
 function sabLocal(q){const a=aggregate(),ar=lang==="ar";
  const s=q.toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"");
  const has=(...ws)=>ws.some(w=>s.includes(w));
- if(has("من صنع","من طور","من عملك","من سواك","من انشأك","من أنشأك","من هو المبرمج مرتضى","who made","who developed","who created","who built","your developer","your creator","مطورك","صانعك"))
-  return ar?"صنعني وطوّرني المبرمج مرتضى، وأنا صابونة AI مساعد هذا المشروع."
-           :"I was made and developed by Programmer Mortada (المبرمج مرتضى), and I am Sabouna AI, this project's assistant.";
+ if(has("من صنع","من طور","من عملك","من سواك","من انشأك","من أنشأك","من هو المطور مرتضى","who made","who developed","who created","who built","your developer","your creator","مطورك","صانعك"))
+  return ar?"صنعني وطوّرني المطور مرتضى، وأنا صابونة AI مساعد هذا المشروع."
+           :"I was made and developed by Developer Mortada (المطور مرتضى), and I am Sabouna AI, this project's assistant.";
  if(has("اسمك","من انت","من أنت","your name","who are you"))
-  return ar?"أنا صابونة AI 🧼 المساعد داخل هذا المشروع، من صنع المبرمج مرتضى."
-           :"I am Sabouna AI 🧼 the assistant inside this project, made by Programmer Mortada.";
+  return ar?"أنا صابونة AI 🧼 المساعد داخل هذا المشروع، من صنع المطور مرتضى."
+           :"I am Sabouna AI 🧼 the assistant inside this project, made by Developer Mortada.";
  if(has("ما هذا","شنو هذا","what is this","المشروع","project"))
-  return ar?"هذا محلّل سجلات طيران المسيّرات وصحة البطارية من المبرمج مرتضى: ارفع سجل CSV حقيقي فيحسب المسافة بصيغة Haversine ويرسم مسار GPS والارتفاع والسرعة واستهلاك البطارية وتنبيهات السلامة، مع سجل طيران وصحة بطارية وقائمة فحص قبل الإقلاع — كله محلياً في متصفحك."
-           :"This is the Drone Flight Log & Battery Health Analyzer by Programmer Mortada: upload a real CSV log and it computes Haversine distance, plots the GPS track, altitude, speed, battery drain and safety warnings, with a logbook, battery health and pre-flight checklist — all locally in your browser.";
+  return ar?"هذا محلّل سجلات طيران المسيّرات وصحة البطارية من المطور مرتضى: ارفع سجل CSV حقيقي فيحسب المسافة بصيغة Haversine ويرسم مسار GPS والارتفاع والسرعة واستهلاك البطارية وتنبيهات السلامة، مع سجل طيران وصحة بطارية وقائمة فحص قبل الإقلاع — كله محلياً في متصفحك."
+           :"This is the Drone Flight Log & Battery Health Analyzer by Developer Mortada: upload a real CSV log and it computes Haversine distance, plots the GPS track, altitude, speed, battery drain and safety warnings, with a logbook, battery health and pre-flight checklist — all locally in your browser.";
  if(has("ارفع سجل","أرفع سجل","رفع سجل","upload","سجل طيران","flight log"))
   return ar?"في تبويب «تحليل سجل CSV» اسحب ملفك أو اضغط للاختيار. الأعمدة المدعومة: time, latitude, longitude, altitude, speed, battery, voltage, satellites (وبالعربي أيضاً). نزّل القالب من نفس التبويب إن أردت الصيغة الجاهزة، وانتبه لوحدة عمود السرعة في لوحة التحكم."
            :"In the “Analyze CSV Log” tab, drop your file or click to choose. Supported columns: time, latitude, longitude, altitude, speed, battery, voltage, satellites (Arabic headers too). Download the template there for the ready format, and mind the speed-column unit in the dashboard.";

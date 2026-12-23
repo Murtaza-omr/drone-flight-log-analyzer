@@ -15,7 +15,7 @@
 # محلّل سجلات طيران المسيّرات وصحة البطارية
 # Drone Flight Log & Battery Health Analyzer
 
-**المبرمج مرتضى · Programmer Mortada**
+**المطور مرتضى · Developer Mortada**
 
 🔗 المعاينة Live Preview: https://murtaza-omr.github.io/drone-flight-log-analyzer/
 📦 المستودع Repository: https://github.com/Murtaza-omr/drone-flight-log-analyzer
@@ -55,15 +55,15 @@ A real in-browser drone flight-log analyzer, in the spirit of Airdata/Dronelogbo
 - أداة تحليل وسلامة فقط — لا تحكم بالطائرة ولا توجيه. التزم بقوانين الطيران المحلية.
 - No fake data or simulation: every indicator is computed from your actual files/entries; empty states are shown honestly. Flight summaries and the logbook persist locally; raw CSV rows stay in session memory only. Analysis & safety tool only — no drone control. Follow local flight laws.
 
-**الاعتماد | Credit: المبرمج مرتضى · Programmer Mortada**
+**الاعتماد | Credit: المطور مرتضى · Developer Mortada**
 
 ---
 
 ## 🔎 كلمات بحث | Keywords
 
-**English:** drone flight log analyzer, UAV telemetry, GPS track analysis, battery health, drone logbook, pre-flight checklist, Arabic RTL, bilingual web app, real dashboard, Sabouna AI assistant, Programmer Mortada.
+**English:** drone flight log analyzer, UAV telemetry, GPS track analysis, battery health, drone logbook, pre-flight checklist, Arabic RTL, bilingual web app, real dashboard, Sabouna AI assistant, Developer Mortada.
 
-**بالعربي:** تحليل سجلات طيران مسيّرات، صحة بطارية الدرون، مسار GPS، فحص قبل الإقلاع، تطبيق ويب عربي إنجليزي، لوحة تحكم حقيقية، مساعد صابونة AI، المبرمج مرتضى.
+**بالعربي:** تحليل سجلات طيران مسيّرات، صحة بطارية الدرون، مسار GPS، فحص قبل الإقلاع، تطبيق ويب عربي إنجليزي، لوحة تحكم حقيقية، مساعد صابونة AI، المطور مرتضى.
 
 **Topics:** `drone · uav · flight-log · telemetry · battery-health · gps · logbook · arabic`
 
